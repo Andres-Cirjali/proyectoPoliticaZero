@@ -1,46 +1,125 @@
 ﻿// POLITICA ZERO, UN PROGRAMA que nos permite ver informacion sobre la politica, pagando un precio obviamente porque nada es gratis en este mundo.
 
-// precio packs
+using System;
+using System.Collections;
+using System.Collections.Generic;
 
-const double PrecioBasico = 10.00;
-const double PrecioPremium = 20.00;
-const double PrecioEstandar = 18.00;
+namespace PoliticaZero;
 
-// extras
-
-const double PreciogRaficos = 5.00;
-const double precioTRraduccion = 7.00;
-const double precioAsesoria = 15.00;
-const double precioUrgente = 4.50;
-const double DescuentoMin = 40.00;
-const double DescuentoAplicado = 0.10;
-
-// secciones // menu
-
-bool puedeverdhont = false;
-bool puedeVerpartidospoliticos = false;
-bool puedeVerElecciones = false;
-bool puedeVerCorrupcion = false;
-
-int numventas = 0;
-double dineroRecaudadoEstafando = 0.00;
-double ventaMasAlta = 0.00;
-string ClienteMasCaro = "";
-
-bool salir = false;
-while (!salir)
+class Program
 {
-    Console.WriteLine("===== POLITICAZERO v67 =====.");
-    Console.WriteLine("Seleccione una opcion para mirar todo:");
-    Console.WriteLine("1. Comprar un pase");
-    Console.WriteLine("2. Ley D'Hondt y calculos" + (puedeverdhont ? "" : " [BLOQUEADO]"));
-    Console.WriteLine("3. Partidos politicos y sus politicas" + (puedeVerpartidospoliticos ? "" : " [BLOQUEADO]"));
-    Console.WriteLine("4. Elecciones" + (puedeVerElecciones ? "" : " [BLOQUEADO]"));
-    Console.WriteLine("5. Corrupcion" + (puedeVerCorrupcion ? "" : " [BLOQUEADO]"));
-    Console.WriteLine("6. CAJA D sesion");
-    Console.WriteLine("7. Salir");
-    Console.Write("Ingrese el numero de la opcion deseada: ");
-    int opcion = Convert.ToInt32(Console.ReadLine()!);
+    #region Programa principal y menú
+
+    static void Main()
+    {
+        List<string> clientes = new List<string>();
+        List<decimal> importes = new List<decimal>();
+        Dictionary<int, string> tickets = new Dictionary<int, string>();
+        int[,] operacionesPorPaseYModalidad = new int[Pases.Length, Modalidades.Length];
+
+        bool puedeVerDhont = false;
+        bool puedeVerPartidos = false;
+        bool puedeVerElecciones = false;
+        bool puedeVerCorrupcion = false;
+
+        int opcion;
+
+        do
+        {
+            MostrarMenu(puedeVerDhont, puedeVerPartidos, puedeVerElecciones, puedeVerCorrupcion);
+            opcion = LeerOpcion("Selecciona una opción: ", 0, 8);
+
+            switch (opcion)
+            {
+                case 1:
+                    RegistrarOperacion(
+                        clientes, importes, tickets, operacionesPorPaseYModalidad,
+                        ref puedeVerDhont, ref puedeVerPartidos,
+                        ref puedeVerElecciones, ref puedeVerCorrupcion);
+                    break;
+                case 2:
+                    MostrarCaja(clientes, importes);
+                    break;
+                case 3:
+                    MostrarHistorial(clientes, importes, tickets);
+                    break;
+                case 4:
+                    MostrarInforme(operacionesPorPaseYModalidad, Pases, Modalidades);
+                    break;
+                case 5:
+                    MostrarFichaUltimaOperacion(clientes, importes);
+                    break;
+                case 6:
+                    MostrarDhont(puedeVerDhont);
+                    break;
+                case 7:
+                    MostrarPartidosYElecciones(puedeVerPartidos, puedeVerElecciones);
+                    break;
+                case 8:
+                    MostrarCorrupcion(puedeVerCorrupcion);
+                    break;
+            }
+        }
+        while (opcion != 0);
+
+        Console.WriteLine();
+        Console.WriteLine("Cerrando POLITICAZERO...");
+        Console.WriteLine($"Operaciones confirmadas: {importes.Count}");
+        Console.WriteLine($"Recaudación final: {Euros(SumarImportes(importes))}");
+    }
+
+    static void MostrarMenu(bool dhont, bool partidos, bool elecciones, bool corrupcion)
+    {
+        Console.WriteLine();
+        Console.WriteLine("========== POLITICAZERO UT3 ==========");
+        Console.WriteLine("1. Comprar un pase (nueva operación)");
+        Console.WriteLine("2. Consultar la caja de la sesión");
+        Console.WriteLine("3. Ver historial y consultar justificantes");
+        Console.WriteLine("4. Ver informe por pase y modalidad");
+        Console.WriteLine("5. Ver ficha de la última operación");
+        Console.WriteLine("6. Ley D'Hondt" + (dhont ? "" : " [BLOQUEADO]"));
+        Console.WriteLine("7. Partidos y elecciones" + (partidos ? "" : " [BLOQUEADO]"));
+        Console.WriteLine("8. Corrupción" + (corrupcion ? "" : " [BLOQUEADO]"));
+        Console.WriteLine("0. Salir");
+    }
+
+    #endregion
+
+    #region Catálogo y precios
+
+    static string[] Pases = { "Básico", "Estándar", "Premium" };
+    static decimal[] PreciosPases = { 10m, 18m, 20m };
+
+    static string[] Modalidades = { "Normal", "Urgente (WhatsApp)" };
+    static decimal[] SuplementosModalidades = { 0m, 4.50m };
+
+    static Dictionary<string, decimal> PreciosExtras = new Dictionary<string, decimal>
+    {
+        { "Gráficos", 5m },
+        { "Traducción", 7m },
+        { "Asesoría", 15m }
+    };
+
+    static decimal CalcularPrecioExtras(List<string> elegidos)
+    {
+        decimal total = 0m;
+        foreach (string extra in elegidos)
+        {
+            total += PreciosExtras[extra];
+        }
+        return total;
+    }
+
+    static decimal CalcularDescuento(decimal subtotal)
+    {
+        if (subtotal >= 40m)
+        {
+            return subtotal * 0.10m;
+        }
+        return 0m;
+    }
+
+    #endregion
 
     if (opcion == 1)
     {
@@ -358,4 +437,5 @@ while (!salir)
         Console.Clear();
     }
 }
+
 
