@@ -1,441 +1,368 @@
 ﻿// POLITICA ZERO, UN PROGRAMA que nos permite ver informacion sobre la politica, pagando un precio obviamente porque nada es gratis en este mundo.
 
-using System;
-using System.Collections;
-using System.Collections.Generic;
-
-namespace PoliticaZero;
-
-class Program
 {
-    #region Programa principal y menú
+    const double DescuentoMin = 40.00;
+    const double DescuentoAplicado = 0.10;
 
-    static void Main()
+
     {
+        string[] nombresPases = { "Basico", "Estandar", "Premium" };
+        double[] preciosPases = { 10.00, 18.00, 20.00 };
+
+        string[] nombresExtras = { "Graficos", "Traduccion", "Asesoria" };
+        double[] preciosExtras = { 5.00, 7.00, 15.00 };
+
+        string[] nombresModalidades = { "Normal", "Urgente (WhatsApp)" };
+        double[] recargosModalidades = { 0.00, 4.50 };
+
+        List<int> idsOperacion = new List<int>();
         List<string> clientes = new List<string>();
-        List<decimal> importes = new List<decimal>();
-        Dictionary<int, string> tickets = new Dictionary<int, string>();
-        int[,] operacionesPorPaseYModalidad = new int[Pases.Length, Modalidades.Length];
+        List<int> indicesPase = new List<int>();
+        List<int> indicesModalidad = new List<int>();
+        List<double> totales = new List<double>();
+        Dictionary<int, string> justificantes = new Dictionary<int, string>();
+        int[,] matrizActividad = new int[nombresPases.Length, nombresModalidades.Length];
 
         bool puedeVerDhont = false;
         bool puedeVerPartidos = false;
         bool puedeVerElecciones = false;
         bool puedeVerCorrupcion = false;
 
-        int opcion;
+        int siguienteId = 1;
+        bool salir = false;
 
-        do
+        while (!salir)
         {
-            MostrarMenu(puedeVerDhont, puedeVerPartidos, puedeVerElecciones, puedeVerCorrupcion);
-            opcion = LeerOpcion("Selecciona una opción: ", 0, 8);
+            MostrarMenuPrincipal(puedeVerDhont, puedeVerPartidos, puedeVerElecciones, puedeVerCorrupcion);
+            int opcion = LeerEnteroEnRango("Ingrese el numero de la opcion deseada: ", 0, 8);
 
             switch (opcion)
             {
                 case 1:
                     RegistrarOperacion(
-                        clientes, importes, tickets, operacionesPorPaseYModalidad,
-                        ref puedeVerDhont, ref puedeVerPartidos,
+                        ref siguienteId, nombresPases, preciosPases,
+                        nombresExtras, preciosExtras, nombresModalidades, recargosModalidades,
+                        idsOperacion, clientes, indicesPase, indicesModalidad, totales, justificantes,
+                        matrizActividad, ref puedeVerDhont, ref puedeVerPartidos,
                         ref puedeVerElecciones, ref puedeVerCorrupcion);
                     break;
                 case 2:
-                    MostrarCaja(clientes, importes);
+                    MostrarResumenSesion(clientes, totales);
                     break;
                 case 3:
-                    MostrarHistorial(clientes, importes, tickets);
+                    MostrarHistorialYBuscar(idsOperacion, clientes, nombresPases, indicesPase, totales, justificantes);
                     break;
                 case 4:
-                    MostrarInforme(operacionesPorPaseYModalidad, Pases, Modalidades);
+                    MostrarInformeActividad(nombresPases, nombresModalidades, matrizActividad);
                     break;
                 case 5:
-                    MostrarFichaUltimaOperacion(clientes, importes);
+                    MostrarSeccionDhont(puedeVerDhont);
                     break;
                 case 6:
-                    MostrarDhont(puedeVerDhont);
+                    MostrarSeccionPartidos(puedeVerPartidos);
                     break;
                 case 7:
-                    MostrarPartidosYElecciones(puedeVerPartidos, puedeVerElecciones);
+                    MostrarSeccionElecciones(puedeVerElecciones);
                     break;
                 case 8:
-                    MostrarCorrupcion(puedeVerCorrupcion);
+                    MostrarSeccionCorrupcion(puedeVerCorrupcion);
                     break;
+                case 0:
+                    salir = true;
+                    double sumaTotal = 0;
+                    for (int i = 0; i < totales.Count; i++) sumaTotal += totales[i];
+                    Console.WriteLine($"Sesion cerrada. Operaciones: {totales.Count} | Total: {sumaTotal:F2} €");
+                    break;
+            }
+
+            if (!salir)
+            {
+                Console.WriteLine("\nPulsa una tecla para seguir...");
+                Console.ReadKey();
+                Console.Clear();
+            }
+        }
+    }
+
+static void MostrarMenuPrincipal(bool dhont, bool partidos, bool elecciones, bool corrupcion)
+{
+    Console.WriteLine("===== POLITICAZERO UT3 =====");
+    Console.WriteLine("1. Nueva operacion (comprar pase)");
+    Console.WriteLine("2. Resumen de la sesion");
+    Console.WriteLine("3. Historial y buscar justificante");
+    Console.WriteLine("4. Informe de actividad (Pase x Modalidad)");
+    Console.WriteLine("5. Ley D'Hondt" + (dhont ? "" : " [BLOQUEADO]"));
+    Console.WriteLine("6. Partidos politicos" + (partidos ? "" : " [BLOQUEADO]"));
+    Console.WriteLine("7. Elecciones" + (elecciones ? "" : " [BLOQUEADO]"));
+    Console.WriteLine("8. Corrupcion" + (corrupcion ? "" : " [BLOQUEADO]"));
+    Console.WriteLine("0. Salir");
+}
+
+static string LeerTextoObligatorio(string mensaje)
+{
+    string texto = "";
+    while (string.IsNullOrWhiteSpace(texto))
+    {
+        Console.Write(mensaje);
+        texto = (Console.ReadLine() ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(texto))
+            Console.WriteLine("El campo no puede estar vacio.");
+    }
+    return texto;
+}
+
+static int LeerEnteroEnRango(string mensaje, int min, int max)
+{
+    while (true)
+    {
+        Console.Write(mensaje);
+        if (int.TryParse(Console.ReadLine(), out int valor) && valor >= min && valor <= max)
+            return valor;
+        Console.WriteLine($"Introduce un numero entero entre {min} y {max}.");
+    }
+}
+
+#region Selección de pase y extras
+
+    static int ElegirConPrecio(string titulo, string[] opciones, decimal[] precios)
+    {
+        Console.WriteLine();
+        Console.WriteLine(titulo);
+
+        for (int i = 0; i < opciones.Length; i++)
+        {
+            Console.WriteLine($"{i + 1}. {opciones[i]} - {Euros(precios[i])}");
+        }
+
+        return LeerOpcion("Selecciona una opción: ", 1, opciones.Length) - 1;
+    }
+
+    static List<string> ElegirExtras(decimal precioBase)
+    {
+        List<string> disponibles = new List<string>(PreciosExtras.Keys);
+        List<string> elegidos = new List<string>();
+        int opcion;
+
+        do
+        {
+            Console.WriteLine();
+            Console.WriteLine("--- EXTRAS DISPONIBLES ---");
+            for (int i = 0; i < disponibles.Count; i++)
+            {
+                string extra = disponibles[i];
+                Console.WriteLine($"{i + 1}. Añadir {extra} - {Euros(PreciosExtras[extra])}");
+            }
+
+            Console.WriteLine("-1. Quitar un extra añadido");
+            Console.WriteLine(" 0. Terminar selección");
+            Console.WriteLine($"Extras añadidos: {elegidos.Count}");
+            Console.WriteLine($"Importe provisional: {Euros(precioBase + CalcularPrecioExtras(elegidos))}");
+            opcion = LeerOpcion("Selecciona una opción: ", -1, disponibles.Count);
+
+            if (opcion == -1)
+            {
+                QuitarExtra(elegidos);
+            }
+            else if (opcion > 0)
+            {
+                string extra = disponibles[opcion - 1];
+                if (elegidos.Contains(extra))
+                {
+                    Console.WriteLine($"Ya has añadido {extra}.");
+                }
+                else
+                {
+                    elegidos.Add(extra);
+                    Console.WriteLine($"Extra añadido: {extra}.");
+                }
             }
         }
         while (opcion != 0);
 
+        return elegidos;
+    }
+
+    static void QuitarExtra(List<string> elegidos)
+    {
+        if (elegidos.Count == 0)
+        {
+            Console.WriteLine("Todavía no has añadido extras.");
+            return;
+        }
+
+        for (int i = 0; i < elegidos.Count; i++)
+        {
+            Console.WriteLine($"{i + 1}. {elegidos[i]}");
+        }
+
+        int opcion = LeerOpcion("Extra que quieres quitar (0 para volver): ", 0, elegidos.Count);
+        if (opcion > 0)
+        {
+            string extra = elegidos[opcion - 1];
+            elegidos.RemoveAt(opcion - 1);
+            Console.WriteLine($"Extra retirado: {extra}.");
+        }
+    }
+
+    #endregion
+
+    #region Registro, cobro y justificante
+
+    static void RegistrarOperacion(
+        List<string> clientes,
+        List<decimal> importes,
+        Dictionary<int, string> tickets,
+        int[,] operacionesPorPaseYModalidad,
+        ref bool dhont,
+        ref bool partidos,
+        ref bool elecciones,
+        ref bool corrupcion)
+    {
         Console.WriteLine();
-        Console.WriteLine("Cerrando POLITICAZERO...");
+        Console.WriteLine("--- NUEVA OPERACIÓN ---");
+        string cliente = LeerTextoObligatorio("Nombre del cliente: ");
+        int pase = ElegirConPrecio("Tipo de pase", Pases, PreciosPases);
+        decimal precioBase = PreciosPases[pase];
+        List<string> extras = ElegirExtras(precioBase);
+        int modalidad = ElegirConPrecio("Modalidad de atención", Modalidades, SuplementosModalidades);
+        decimal suplemento = SuplementosModalidades[modalidad];
+        string contactoUrgente = "";
+
+        if (modalidad == 1)
+        {
+            contactoUrgente = LeerTextoObligatorio("Teléfono o WhatsApp urgente: ");
+        }
+
+        decimal precioExtras = CalcularPrecioExtras(extras);
+        decimal subtotal = precioBase + precioExtras;
+        decimal descuento = CalcularDescuento(subtotal);
+        decimal total = subtotal - descuento + suplemento;
+        string desglose = PrepararDesglose(precioBase, precioExtras, descuento, suplemento, total);
+
+        Console.WriteLine();
+        Console.WriteLine("--- RESUMEN DEL IMPORTE ---");
+        Console.WriteLine(desglose);
+        decimal entregado = Cobrar(total);
+
+        int numero = importes.Count + 1;
+        string ticket = $"========== POLITICAZERO - JUSTIFICANTE ==========\nOperación número: {numero}\n"
+            + PrepararDetalle(cliente, pase, extras, modalidad, contactoUrgente)
+            + "\n-----------------------------------------------\n"
+            + desglose
+            + $"\nEntregado: {Euros(entregado)}\nCambio: {Euros(entregado - total)}";
+
+        clientes.Add(cliente);
+        importes.Add(total);
+        tickets.Add(numero, ticket);
+        operacionesPorPaseYModalidad[pase, modalidad]++;
+
+        dhont = true;
+        partidos = true;
+        if (pase >= 1) elecciones = true;
+        if (pase == 2) corrupcion = true;
+
+        Console.WriteLine();
+        Console.WriteLine(ticket);
+    }
+
+    static decimal Cobrar(decimal total)
+    {
+        decimal entregado;
+        do
+        {
+            entregado = LeerImporte("Importe entregado por el cliente: ");
+            if (entregado < total)
+            {
+                Console.WriteLine("Importe insuficiente. Introduce de nuevo el importe completo.");
+            }
+        }
+        while (entregado < total);
+
+        return entregado;
+    }
+
+    static string PrepararDetalle(
+        string cliente, int pase, List<string> extras, int modalidad, string contactoUrgente)
+    {
+        string detalle = $"Cliente: {cliente}\nPase: {Pases[pase]}\nExtras:";
+
+        if (extras.Count == 0)
+        {
+            detalle += "\n  Ninguno";
+        }
+        else
+        {
+            foreach (string extra in extras)
+            {
+                detalle += $"\n  - {extra}";
+            }
+        }
+
+        detalle += $"\nModalidad: {Modalidades[modalidad]}";
+        if (modalidad == 1)
+        {
+            detalle += $"\nContacto urgente: {contactoUrgente}";
+        }
+
+        return detalle;
+    }
+
+    static string PrepararDesglose(
+        decimal precioBase, decimal extras, decimal descuento, decimal suplemento, decimal total)
+    {
+        return $"Precio base: {Euros(precioBase)}\n"
+            + $"Extras: {Euros(extras)}\n"
+            + $"Subtotal: {Euros(precioBase + extras)}\n"
+            + $"Descuento: -{Euros(descuento)}\n"
+            + $"Suplemento: {Euros(suplemento)}\n"
+            + $"TOTAL: {Euros(total)}";
+    }
+
+    #endregion
+    
+    #region  Caja
+
+    static decimal SumarImportes(List<decimal> importes)
+    {
+        decimal suma = 0m;
+        foreach (decimal importe in importes)
+        {
+            suma += importe;
+        }
+        return suma;
+    } 
+    static void MostrarCaja(List<string> clientes, List<decimal> importes)
+    {
+        Console.WriteLine();
+        Console.WriteLine("-- caja --");
+
+        if (importes.Count == 0)
+        {
+            Console.WriteLine("no has hecho ninguna operacion auntio");
+            return;
+        }
+
+        decimal recaudacion = SumarImportes(importes);
+        int posicionMaximo = 0;
+
+        for (int i = 1; i < importes.Count; i++ )
+        {
+            if importes[i] > importes[posicionMaximo])
+            {
+                posicionMaximo = i;
+            }
+        }
         Console.WriteLine($"Operaciones confirmadas: {importes.Count}");
-        Console.WriteLine($"Recaudación final: {Euros(SumarImportes(importes))}");
-    }
-
-    static void MostrarMenu(bool dhont, bool partidos, bool elecciones, bool corrupcion)
+        Console.WriteLine($"Recaudación: {Euros(recaudacion)}");
+        Console.WriteLine($"Importe medio: {Euros(recaudacion / importes.Count)}");
+        Console.WriteLine($"Operación más alta: {Euros(importes[posicionMaximo])}");
+        Console.WriteLine($"Cliente más caro: {clientes[posicionMaximo]}");
+    } 
+        static void MostrarHistorial(
+        List<string> clientes, List<decimal> importes, Dictionary<int, string> tickets)
     {
         Console.WriteLine();
-        Console.WriteLine("========== POLITICAZERO UT3 ==========");
-        Console.WriteLine("1. Comprar un pase (nueva operación)");
-        Console.WriteLine("2. Consultar la caja de la sesión");
-        Console.WriteLine("3. Ver historial y consultar justificantes");
-        Console.WriteLine("4. Ver informe por pase y modalidad");
-        Console.WriteLine("5. Ver ficha de la última operación");
-        Console.WriteLine("6. Ley D'Hondt" + (dhont ? "" : " [BLOQUEADO]"));
-        Console.WriteLine("7. Partidos y elecciones" + (partidos ? "" : " [BLOQUEADO]"));
-        Console.WriteLine("8. Corrupción" + (corrupcion ? "" : " [BLOQUEADO]"));
-        Console.WriteLine("0. Salir");
-    }
-
-    #endregion
-
-    #region Catálogo y precios
-
-    static string[] Pases = { "Básico", "Estándar", "Premium" };
-    static decimal[] PreciosPases = { 10m, 18m, 20m };
-
-    static string[] Modalidades = { "Normal", "Urgente (WhatsApp)" };
-    static decimal[] SuplementosModalidades = { 0m, 4.50m };
-
-    static Dictionary<string, decimal> PreciosExtras = new Dictionary<string, decimal>
-    {
-        { "Gráficos", 5m },
-        { "Traducción", 7m },
-        { "Asesoría", 15m }
-    };
-
-    static decimal CalcularPrecioExtras(List<string> elegidos)
-    {
-        decimal total = 0m;
-        foreach (string extra in elegidos)
-        {
-            total += PreciosExtras[extra];
-        }
-        return total;
-    }
-
-    static decimal CalcularDescuento(decimal subtotal)
-    {
-        if (subtotal >= 40m)
-        {
-            return subtotal * 0.10m;
-        }
-        return 0m;
-    }
-
-    #endregion
-
-    if (opcion == 1)
-    {
-        // variables dentro del if para no no ponerlo todo el rato (teacher porque no me dejas usar CASE si es 91839183 veces mas facil? :c)
-        string Nombre = "";
-        while (Nombre == "")
-        {
-            Console.Write("Ingrese su nombre: ");
-            Nombre = Console.ReadLine()!.Trim();
-            if (Nombre == "")
-            {
-                Console.WriteLine("pero vamos a ver hombre q el nombre no puede estar vacio loco");
-            }
-        }
-        // 2. packs p2w
-        int pase  = 0;
-        string nombrePase = "";
-        double precioPase = 0.00;
-        while (pase < 1 || pase > 3)
-        {
-            Console.WriteLine("Seleccione un pase:");
-            Console.WriteLine("1. basico (dhont + partidosPoliticos) " + PrecioBasico);
-            Console.WriteLine("2. estandar (basico + elecciones) " + PrecioEstandar);
-            Console.WriteLine("3. premium (todo) " + PrecioPremium);
-            Console.Write("Ingrese el numero del pase deseado: ");
-            pase = Convert.ToInt32(Console.ReadLine()!);
-
-            if (pase == 1)
-            {
-                nombrePase = "basico";
-                precioPase = PrecioBasico;
-            }
-            else if (pase == 2)
-            {
-                nombrePase = "estandar";
-                precioPase = PrecioEstandar;
-            }
-            else if (pase == 3)
-            {
-                nombrePase = "premium";
-                precioPase = PrecioPremium;
-            }
-            else
-            {
-                Console.WriteLine("Opcion invalida. un num del 1-3 por favor");
-            }
-        }
-
-        // 3. extras (para joder al cliente y q compre mas en info q puede encontrar en google de manera gratis literalmente)
-        bool tieneGraficos = false;
-        bool tieneTraduccion = false;
-        bool tieneAsesoria = false;
-        int numExtras = 0;
-        double dineroExtras = 0.00;
-        bool terminado = false;
-        while (!terminado)
-        {
-            Console.WriteLine("Seleccione los extras que desea agregar (ingrese 4 para terminar):");
-            Console.WriteLine("1. Graficos " + PreciogRaficos);
-            Console.WriteLine("2. Traduccion " + precioTRraduccion);
-            Console.WriteLine("3. Asesoria " + precioAsesoria);
-            Console.WriteLine("4. NO QUIERO NADA MAS DEJAME EN PAZ // NO QUIERO NADA");
-            Console.Write("Elige extra: ");
-            int extra = Convert.ToInt32(Console.ReadLine()!);
-
-            if (extra == 4)
-            {
-                terminado = true;
-            }
-            else if (extra == 1 && !tieneGraficos)
-            {
-                tieneGraficos = true;
-                numExtras++;
-                dineroExtras += PreciogRaficos;
-            }
-            else if (extra == 2 && !tieneTraduccion)
-            {
-                tieneTraduccion = true;
-                numExtras++;
-                dineroExtras += precioTRraduccion;
-            }
-            else if (extra == 3 && !tieneAsesoria)
-            {
-                tieneAsesoria = true;
-                numExtras++;
-                dineroExtras += precioAsesoria;
-            }
-            else
-            {
-                Console.WriteLine("Opcion invalida o extra ya seleccionado.");
-            }
-            Console.WriteLine($"Extras: {numExtras} | llevas {Math.Round(precioPase + dineroExtras, 2)} €");
-        }
-
-        // 4. atencion normal o urgente 
-        int atencion = 0;
-        double dineroUrgente = 0.00;
-        while (atencion < 1 || atencion > 2)
-        {
-            Console.WriteLine("Seleccione el tipo de atencion:");
-            Console.WriteLine("1. normal (gratis)");
-            Console.WriteLine("2. urgente (atencion casi instantania por WHATSAPP) +" + precioUrgente);
-            Console.Write("Ingrese 1 o 2: ");
-            atencion = Convert.ToInt32(Console.ReadLine()!);
-
-            if (atencion == 2)
-            {
-                dineroUrgente = precioUrgente;
-            }
-            else if (atencion != 1)
-            {
-                Console.WriteLine("haber cabeza ALMENDRA [ERROR ERROR] SELECIONA 1 O 2?? Q HACES TIO?");
-            }
-        }
-
-        // 5. calc
-        double subtotal = precioPase + dineroExtras;
-        double descuento = 0.00;
-        if (subtotal >= DescuentoMin)
-        {
-            descuento = Math.Round(subtotal * DescuentoAplicado, 2);
-        }
-        double total = subtotal - descuento + dineroUrgente;
-
-        Console.WriteLine("----- DESGLOSE -----");
-        Console.WriteLine("Pase " + nombrePase + ": " + precioPase + " €");
-        Console.WriteLine("Extras (" + numExtras + "): " + dineroExtras + " €");
-        Console.WriteLine("Subtotal: " + subtotal + " €");
-        Console.WriteLine("Descuento: -" + descuento + " €");
-        Console.WriteLine("Urgente: " + dineroUrgente + " €");
-        Console.WriteLine("TOTAL: " + total + " €");
-
-        // 6. Cobro
-        double pagado = 0.00;
-        while (pagado < total)
-        {
-            Console.Write("Dinero entregado: ");
-            pagado = Convert.ToDouble(Console.ReadLine()!);
-            if (pagado < total)
-            {
-                Console.WriteLine("illo q eso no es todo lo que debes " + total + " €, mete el importe completo o te borro el system 32");
-            }
-        }
-        double cambio = Math.Round(pagado - total, 2);
-
-        
-        numventas++;
-        dineroRecaudadoEstafando += total;
-        if (total > ventaMasAlta) 
-        {
-            ventaMasAlta = total;
-            ClienteMasCaro = Nombre;
-        }
-
-        // depende q pase tenga comprao se desbloquea o no 
-        puedeverdhont = true;
-        puedeVerpartidospoliticos = true;
-        if (pase >= 2) puedeVerElecciones = true;
-        if (pase == 3) puedeVerCorrupcion = true;
-
-        // 7. ticket
-        Console.WriteLine("");
-        Console.WriteLine("Venta n. " + numventas);
-        Console.WriteLine("Cliente: " + Nombre);
-        Console.WriteLine("Pase " + nombrePase + ": " + precioPase + " €");
-        if (numExtras == 0)
-        {
-            Console.WriteLine("Extras: sin extras");
-        }
-        else
-        {
-            if (tieneGraficos) Console.WriteLine("  + Graficos: " + PreciogRaficos + " €");
-            if (tieneTraduccion) Console.WriteLine("  + Traduccion: " + precioTRraduccion + " €");
-            if (tieneAsesoria) Console.WriteLine("  + Asesoria: " + precioAsesoria + " €");
-        }
-        Console.WriteLine(atencion == 1 ? "Atencion: normal" : "Atencion: urgente");
-        Console.WriteLine("Descuento: -" + descuento + " €");
-        Console.WriteLine("Urgente: " + dineroUrgente + " €");
-        Console.WriteLine("TOTAL: " + total + " €");
-        Console.WriteLine("Entregado: " + pagado + " €");
-        Console.WriteLine("Cambio: " + cambio + " €");
-        Console.WriteLine("");
-        Console.WriteLine("Pase comprado correctamente");
-    }
-    else if (opcion == 2)
-    {
-        if (!puedeverdhont)
-        {
-            Console.WriteLine("[BLOQUEADO] compra un pase para ver esto (opcion 1)");
-        }
-        else
-        {
-            Console.WriteLine("===== LEY D'HONDT =====");
-            Console.WriteLine("El Congreso tiene 350 diputados repartidos en 52 provincias (bueno 50 provincias + Ceuta y Melilla).");
-            Console.WriteLine("Cada provincia reparte sus escaños por separado y hace falta un 3% de los votos COMO minimo para obtener un escaño // espacio d diputado.");
-            Console.WriteLine("Se dividen los votos de cada partido entre 1, 2, 3... y cada escaño va al cociente mas alto.");
-
-            // calculo 1: porcentaje de votos
-            Console.WriteLine("calc % de votos-");
-            int votosTotales = 0;
-            while (votosTotales <= 0)
-            {
-                Console.Write("Votos totales de la circunscripcion: ");
-                votosTotales = Convert.ToInt32(Console.ReadLine()!);
-            }
-            int votosPartido = -1;
-            while (votosPartido < 0 || votosPartido > votosTotales)
-            {
-                Console.Write("Votos de tu partido: ");
-                votosPartido = Convert.ToInt32(Console.ReadLine()!);
-                if (votosPartido < 0 || votosPartido > votosTotales)
-                {
-                    Console.WriteLine("tiene que estar entre 0 y los votos totales");
-                }
-            }
-            double porciento = Math.Round(votosPartido * 100.0 / votosTotales, 2);
-            Console.WriteLine("Tu partido tiene el " + porciento + "% de los votos");
-            if (porciento >= 3)
-            {
-                Console.WriteLine("Pasa del 3%, asi que entra en el reparto");
-            }
-            else
-            {
-                Console.WriteLine("No llega al 3%, se queda sin escaños");
-            }
-
-            // calculo 2: los primeros cocientes de dhont
-            Console.WriteLine("--- CALCULO 2: dhont reparto-");
-            Console.WriteLine("Votos entre 1: " + Math.Round(votosPartido / 1.0, 2));
-            Console.WriteLine("Votos entre 2: " + Math.Round(votosPartido / 2.0, 2));
-            Console.WriteLine("Votos entre 3: " + Math.Round(votosPartido / 3.0, 2));
-            Console.WriteLine("Esto se compara con los de los demas partidos y los mas altos se llevan los escaños");
-        }
-    }
-    else if (opcion == 3)
-    {
-        if (!puedeVerpartidospoliticos)
-        {
-            Console.WriteLine("[BLOQUEADO] compra un pase para ver esto (opcion 1)");
-        }
-        else
-        {
-            Console.WriteLine("===== PARTIDOS POLITICOS =====");
-            Console.WriteLine("1. PP - centroderecha: unidad de España, economia de mercado, bajar impuestos.");
-            Console.WriteLine("2. PSOE - centroizquierda: justicia social, igualdad y derechos laborales.");
-            Console.WriteLine("3. VOX - derecha: unidad del Estado, control migratorio, menos Estado autonomico.");
-            Console.WriteLine("4. Sumar - izquierda: empleo verde, vivienda asequible y justicia fiscal.");
-        }
-    }
-    else if (opcion == 4)
-    {
-        if (!puedeVerElecciones)
-        {
-            Console.WriteLine("[BLOQUEADO] necesitas el pase estandar o el premium (opcion 1)");
-        }
-        else
-        {
-            Console.WriteLine("===== GENERALES 2023 (escaños - votos - %) =====");
-            Console.WriteLine("PP 137 - 8.160.837 - 33,06%");
-            Console.WriteLine("PSOE 121 - 7.821.718 - 31,68%");
-            Console.WriteLine("VOX 33 - 3.057.000 - 12,38%");
-            Console.WriteLine("SUMAR 31 - 3.044.996 - 12,33%");
-            Console.WriteLine("===== GENERALES NOVIEMBRE 2019 =====");
-            Console.WriteLine("PSOE 120 - 6.792.199 - 28,25%");
-            Console.WriteLine("PP 89 - 5.047.040 - 20,99%");
-            Console.WriteLine("VOX 52 - 3.656.979 - 15,21%");
-            Console.WriteLine("Unidas Podemos 35 - 3.119.364 - 12,97%");
-        }
-    }
-    else if (opcion == 5)
-    {
-        if (!puedeVerCorrupcion)
-        {
-            Console.WriteLine("[BLOQUEADO] esto solo esta en el pase premium (opcion 1)");
-        }
-        else
-        {
-            Console.WriteLine("===== CASOS DE CORRUPCION POR PARTIDO =====");
-            Console.WriteLine("1. PP: 261 | 2. PSOE: 135 | 3. UM: 18 | 4. PNV: 15 | 5. CC: 12");
-            Console.WriteLine("===== CASOS CON MAS DINERO =====");
-            Console.WriteLine("ERE: 3.600 M€ (PSOE) | Malaya: 2.400 M€ (GIL) | Acuamed: 1.000 M€ (PSOE)");
-            Console.WriteLine("Punica y Gurtel: 370 M€ (PP) | Taula: 175 M€ (PP)");
-            Console.WriteLine("Investigaciones recientes: caso Koldo, caso Montoro, caso Begoña Gomez...");
-        }
-    }
-    else if (opcion == 6)
-    {
-        Console.WriteLine("===== CAJA D sesion =====");
-        if (numventas == 0)
-        {
-            
-            Console.WriteLine("Todavia no se ha vendido ningun pase");
-        }
-        else
-        {
-            Console.WriteLine("Pases vendidos: " + numventas);
-            Console.WriteLine("Recaudacion: " + dineroRecaudadoEstafando + " €");
-            Console.WriteLine("Importe medio: " + Math.Round(dineroRecaudadoEstafando / numventas, 2) + " €");
-            Console.WriteLine("Venta mas alta: " + ventaMasAlta + " € (" + ClienteMasCaro + ")");
-        }
-    }
-    else if (opcion == 7)
-    {
-        salir = true;
-    }
-    else
-    {
-        Console.WriteLine("t crees muy listo o que? un NUMERO DEL 1 AL 7 [ERROR ERROR SYSTEM 32 BORRADO POR LISTILLO]");
-    }
-
-    if (!salir)
-    {
-        Console.WriteLine("Pulsa una tecla para seguir...");
-        Console.ReadKey();
-        Console.Clear();
+        Console.WriteLine("--- HISTORIAL DE OPERACIONES ---");
     }
 }
-
-
+    #endregion
